@@ -10,7 +10,7 @@ on:
         type: choice
         options: [register, deploy, install]
       site:
-        description: "Atlassian site for install, e.g. yoursite.atlassian.net"
+        description: "Atlassian site for install"
         required: false
         default: ""
 
@@ -26,35 +26,7 @@ jobs:
       FORGE_DISABLE_ANALYTICS: "true"
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack app bundle
-        run: |
-          if [ -f manifest.yml ]; then cp manifest.yml /tmp/manifest.keep; fi
-          base64 -d app.tar.gz.b64 | tar -xzf -
-          if [ -f /tmp/manifest.keep ]; then cp /tmp/manifest.keep manifest.yml; fi
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - run: npm install -g @forge/cli@16
-      - run: npm ci || npm install
-      - run: npm test --if-present
-
-      - name: Register app (first time only)
-        if: inputs.action == 'register'
-        run: |
-          forge register "Bounty Desk" --accept-terms --non-interactive
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add manifest.yml
-          git commit -m "Register Forge app id" || echo "nothing to commit"
-          git push
-
-      - name: Lint + deploy
-        if: inputs.action == 'deploy' || inputs.action == 'install'
-        run: |
-          forge lint
-          forge deploy --environment development --non-interactive
-
-      - name: Install on site
-        if: inputs.action == 'install'
-        run: |
-          forge install --site "${{ inputs.site }}" --product jira --environment development --non-interactive --confirm-scopes
+      - run: bash ci/forge.sh "${{ inputs.action }}" "${{ inputs.site }}"
