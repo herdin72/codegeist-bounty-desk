@@ -1,0 +1,183 @@
+modules:
+  rovo:agent:
+    - key: bounty-desk-agent
+      name: Bounty Desk Triage
+      description: Triages incoming security / bug bounty reports in Jira —
+        duplicates, scope, CVSS, missing info and a reply to the researcher.
+      prompt: resource:agent-prompt;agent.txt
+      conversationStarters:
+        - Triage this security report
+        - Is this report a duplicate?
+        - Score this bug with CVSS 3.1
+        - Draft a reply asking the researcher for missing info
+      actions:
+        - triage-report
+        - find-duplicate-reports
+        - score-cvss
+        - check-scope
+        - draft-researcher-reply
+        - apply-triage
+  rovo:mcp:
+    - key: bounty-desk-mcp
+      name: Bounty Desk MCP
+      tools:
+        - triage-report
+        - find-duplicate-reports
+        - score-cvss
+        - check-scope
+        - draft-researcher-reply
+  action:
+    - key: triage-report
+      name: Triage security report
+      function: triageReportFn
+      actionVerb: GET
+      description: >
+        Run a full triage of a Jira issue that contains a security or bug bounty
+        report: duplicate search across the project, scope check against the
+        programme rules, a suggested CVSS 3.1 score and a completeness check.
+        Read-only.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key of the report, e.g. SEC-12. Defaults to the issue in
+            context.
+    - key: find-duplicate-reports
+      name: Find duplicate reports
+      function: findDuplicatesFn
+      actionVerb: GET
+      description: >
+        Find earlier reports in the same Jira project that look like the same
+        bug, using text similarity plus shared evidence (endpoints, contract
+        addresses, function names, CWE/CVE ids).
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key of the new report. Defaults to the issue in context.
+    - key: score-cvss
+      name: Score CVSS 3.1
+      function: scoreCvssFn
+      actionVerb: GET
+      description: >
+        Calculate a CVSS 3.1 base score. Give either a full vector string
+        (CVSS:3.1/AV:N/...) or the report text to get a heuristic suggestion
+        that a triager should confirm.
+      inputs:
+        vector:
+          title: CVSS vector
+          type: string
+          required: false
+          description: Full CVSS 3.1 vector string.
+        reportText:
+          title: Report text
+          type: string
+          required: false
+          description: Report text to derive a suggested vector from.
+    - key: check-scope
+      name: Check programme scope
+      function: checkScopeFn
+      actionVerb: GET
+      description: >
+        Check whether the assets mentioned in a report (domains, URLs, contract
+        addresses) are in scope, out of scope, or in a vulnerability class the
+        programme excludes.
+      inputs:
+        reportText:
+          title: Report text or asset
+          type: string
+          required: true
+          description: The report text, URL, domain or contract address to check.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project whose scope rules to use. Defaults to the project in
+            context.
+    - key: draft-researcher-reply
+      name: Draft researcher reply
+      function: draftReplyFn
+      actionVerb: GET
+      description: >
+        Draft a polite reply to the researcher that asks only for the
+        information missing from the report, and mentions a likely duplicate or
+        scope problem if one was found.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Jira issue key of the report. Defaults to the issue in context.
+    - key: apply-triage
+      name: Apply triage to issue
+      function: applyTriageFn
+      actionVerb: UPDATE
+      description: >
+        Write the triage result to the Jira issue: add labels and a triage
+        comment, and optionally link it as a duplicate of an earlier issue. Only
+        use after the user confirms.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira issue key to update.
+        linkDuplicateOf:
+          title: Duplicate of
+          type: string
+          required: false
+          description: Issue key of the original report, to create a Duplicate link.
+  jira:issuePanel:
+    - key: bounty-desk-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Bounty Desk triage
+  jira:projectSettingsPage:
+    - key: bounty-desk-settings
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Bounty Desk scope
+  trigger:
+    - key: bounty-desk-on-create
+      function: onCreateFn
+      events:
+        - avi:jira:created:issue
+  function:
+    - key: triageReportFn
+      handler: index.triageReportAction
+    - key: findDuplicatesFn
+      handler: index.findDuplicatesAction
+    - key: scoreCvssFn
+      handler: index.scoreCvssAction
+    - key: checkScopeFn
+      handler: index.checkScopeAction
+    - key: draftReplyFn
+      handler: index.draftReplyAction
+    - key: applyTriageFn
+      handler: index.applyTriageAction
+    - key: onCreateFn
+      handler: index.onIssueCreated
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: agent-prompt
+    path: prompts
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/a4bb6869-4664-4ef6-ab86-8e01e37776e7
