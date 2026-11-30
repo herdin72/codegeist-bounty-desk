@@ -136,6 +136,7 @@ modules:
         function: resolver
       render: native
       title: Bounty Desk triage
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
   jira:projectSettingsPage:
     - key: bounty-desk-settings
       resource: main
