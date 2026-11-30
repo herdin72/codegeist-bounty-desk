@@ -57,6 +57,13 @@ case "$ACTION" in
   install)
     forge lint
     forge deploy --environment development --non-interactive
+    if [ -z "$SITE" ]; then
+      echo "No site given - provisioning (or reusing) the free Forge developer site"
+      forge site provision 2>&1 | tee /tmp/site.log || true
+      SITE=$(grep -oE '[a-zA-Z0-9-]+\.atlassian\.net' /tmp/site.log | head -1 || true)
+      if [ -z "$SITE" ]; then echo "Site not ready yet - run install again in a few minutes"; exit 1; fi
+      echo "Using site: $SITE"
+    fi
     forge install --site "$SITE" --product jira --environment development --non-interactive --confirm-scopes
     ;;
   *)
