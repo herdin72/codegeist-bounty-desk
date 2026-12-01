@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Bounty Desk - Forge CI helper. Called by .github/workflows/forge.yml
 # Usage: bash ci/forge.sh <register|deploy|install> [site]
+# deploy  = deploy to development AND production (production is needed for the
+#           shareable installation link in the developer console)
 set -euo pipefail
 ACTION="${1:-deploy}"
 SITE="${2:-}"
@@ -53,6 +55,8 @@ case "$ACTION" in
   deploy)
     forge lint
     forge deploy --environment development --non-interactive
+    echo "=== Deploying to production (needed for the installation link) ==="
+    forge deploy --environment production --non-interactive
     ;;
   install)
     forge lint
